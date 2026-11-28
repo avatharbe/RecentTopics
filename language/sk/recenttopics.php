@@ -24,7 +24,6 @@ $lang = array_merge(
 	'RT_NO_TOPICS'		=> 'Nie sú žiadne nové témy na zobrazenie.',
 	'LIKES'				=> 'Lajky',
 	'VIEWING_RECENT_TOPICS'	=> 'Prezerá Najnovšie témy',
-	'EXTENSION_REQUIRES_330'	=> 'Toto rozšírenie vyžaduje phpBB 3.3.0 alebo vyššie.',
 
 	// is_enableable() error messages
 	'RECENTTOPICS_PHP_VERSION_FAIL'		=> 'Toto rozšírenie vyžaduje PHP %1$s alebo novší. Používate PHP %2$s.',

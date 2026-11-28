@@ -24,7 +24,6 @@ $lang = array_merge(
 	'RT_NO_TOPICS'		=> 'There are no new topics to display.',
 	'LIKES'				=> 'Likes',
 	'VIEWING_RECENT_TOPICS'	=> 'Viewing Recent Topics',
-	'EXTENSION_REQUIRES_330'	=> 'This extension requires phpBB 3.3.0 or higher.',
 
 	// is_enableable() error messages
 	'RECENTTOPICS_PHP_VERSION_FAIL'		=> 'This extension requires PHP %1$s or higher. You are running PHP %2$s.',

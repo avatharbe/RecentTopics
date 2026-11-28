@@ -25,7 +25,6 @@ $lang = array_merge(
 	'RT_NO_TOPICS'		=> 'Det finns inga nya trådar att visa.',
 	'LIKES'				=> 'Gillningar',
 	'VIEWING_RECENT_TOPICS'	=> 'Visar Senaste trådar',
-	'EXTENSION_REQUIRES_330'	=> 'Detta tillägg kräver phpBB 3.3.0 eller högre.',
 
 	// is_enableable() error messages
 	'RECENTTOPICS_PHP_VERSION_FAIL'		=> 'Det här tillägget kräver PHP %1$s eller högre. Du kör PHP %2$s.',

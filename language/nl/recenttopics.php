@@ -24,7 +24,6 @@ $lang = array_merge(
 	'RT_NO_TOPICS'	  => 'Er zijn geen recente onderwerpen weer te geven.',
 	'LIKES'				=> 'Likes',
 	'VIEWING_RECENT_TOPICS'	=> 'Bekijkt Recente Onderwerpen',
-	'EXTENSION_REQUIRES_330'	=> 'Deze extensie vereist phpBB 3.3.0 of hoger.',
 
 	// is_enableable() error messages
 	'RECENTTOPICS_PHP_VERSION_FAIL'		=> 'Deze extensie vereist PHP %1$s of hoger. Je gebruikt PHP %2$s.',
