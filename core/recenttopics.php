@@ -577,7 +577,13 @@ class recenttopics
 			// Get unread topics
 			$sql_extra = ' AND ' . $this->db->sql_in_set('t.topic_id', $this->excluded_topics, true);
 			$sql_extra .= ' AND ' . $this->content_visibility->get_forums_visibility_sql('topic', $this->forum_ids, $table_alias = 't.');
-			$unread_topics = get_unread_topics(false, $sql_extra, '', $this->total_topics_limit);
+			$sql_extra .= ' AND t.topic_moved_id = 0';
+			if ($min_topic_level > 0)
+			{
+				$sql_extra .= ' AND t.topic_type >= ' . (int) $min_topic_level;
+			}
+			$unread_topics = get_unread_topics(false, $sql_extra, 'ORDER BY t.' . $this->sort_topics . ' DESC', $this->total_topics_limit);
+
 			$this->rtstart = min(count($unread_topics) - 1 , (int) $this->rtstart);
 
 			foreach ($unread_topics as $topic_id => $mark_time)
@@ -588,6 +594,7 @@ class recenttopics
 					$this->topic_list[] = $topic_id;
 				}
 			}
+			$this->obtain_icons = !empty($this->topic_list);
 		}
 		else
 		{
