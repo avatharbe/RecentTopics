@@ -127,6 +127,7 @@ class listener implements EventSubscriberInterface
 	{
 		if (isset($event['on_page'][1]) && $event['on_page'][1] === 'app')
 		{
+			$this->language->add_lang('recenttopics', 'avathar/recenttopics');
 			if (strpos($event['row']['session_page'], 'app.php/rt/simple') !== false)
 			{
 				$event['location'] = $this->language->lang('VIEWING_RECENT_TOPICS');

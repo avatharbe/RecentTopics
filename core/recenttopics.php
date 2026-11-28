@@ -329,7 +329,10 @@ class recenttopics
 			$this->topics_per_page = (int) $this->user->data['user_rt_number'];
 		}
 
-		$this->excluded_topics = explode(',', $this->config['rt_anti_topics']);
+		//this guard is because of legacy concerns. in the acp, zero strings are not accepted. but they may survive an upgrade from 2.0
+		$array_filter = array_filter(explode(',', $this->config['rt_anti_topics']), 'strlen');
+		$this->excluded_topics = array_map('intval', $array_filter);
+
 		$min_topic_level = $this->config['rt_min_topic_level'];
 
 		$this->sort_topics = $this->config['rt_sort_start_time'] ? 'topic_time' : 'topic_last_post_time';
@@ -523,7 +526,7 @@ class recenttopics
 		// this user has not unlocked, as the index, viewforum, search and feeds do (issue #193).
 		$this->forum_ids = array_diff($this->forum_ids, $this->user->get_passworded_forums());
 
-		if (count($this->forum_ids) > 1)
+		if (count($this->forum_ids))
 		{
 			$sql = 'SELECT forum_id
 					FROM ' . FORUMS_TABLE . '
