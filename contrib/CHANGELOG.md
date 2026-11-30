@@ -4,6 +4,8 @@
 
   Requires phpBB 4.0 and PHP 8.2. phpBB 3.3 boards stay on the 3.0.x line.
 
+  The version check reads `contrib/recenttopics.json` from the `develop33` branch on GitHub, the same file as the 3.0.x line, instead of avathar.be (#239). A 4.0 entry is added to it with the first 4.0 release (#223).
+
   Includes every fix from 3.0.13 (see below). In the phpBB 4.0 templates, the page jump reads the `RT_PAGINATION_*` variables (#224) and Who Is Online loads the extension's language file before naming the standalone pages (#233).
 
   Changes
