@@ -12,6 +12,7 @@
   - [FIX] Recent Topics pages load only the topics they show: the list was fetching every allowed topic (up to the page cap) on each request and discarding all but the current page in PHP, which grew with the board when "Show all recent topic pages" was on. Topics with the same timestamp now keep a stable order across pages (#228)
 
   Housekeeping
+  - [CHANGE] Minimum phpBB version raised to 3.3.1: bottom placement on forum pages uses the `viewforum_body_online_list_before` template event, which phpBB 3.3.0 does not have (#231)
   - [CHANGE] Unit tests for topic icons in the "Unread only" list and for paging the normal list
   - [CHANGE] Removed the unused `EXTENSION_REQUIRES_330` language key from all language packs (#229)
   - [CHANGE] Boards upgrading from paybas/recenttopics 2.x: the old ACP modules are now removed through phpBB's module manager instead of direct SQL, so the ACP module tree stays consistent and the module cache is cleared. Only modules of the old extension are matched (#230)
