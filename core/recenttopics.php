@@ -470,7 +470,7 @@ class recenttopics
 			$ads_code = $this->config_text->get('rt_ads_code');
 			if (!empty($ads_code))
 			{
-				$ads_index_code = str_replace('&', '&amp;', html_entity_decode($ads_code));
+				$ads_index_code = htmlspecialchars_decode($ads_code);
 			}
 		}
 
