@@ -32,8 +32,8 @@
             "phpbb/phpbb": ">=4.0.0@dev,<4.1.0@dev"
         },
         "version-check": {
-            "host": "www.avathar.be",
-            "directory": "/versioncheck",
+            "host": "raw.githubusercontent.com",
+            "directory": "/avatharbe/RecentTopics/develop33/contrib",
             "filename": "recenttopics.json",
             "ssl": true
         }
