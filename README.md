@@ -7,7 +7,7 @@ Recent Topics for phpBB 3.3
 Extension for phpBB to display recent topics on the index page.
 Originally based on NV Recent Topics by Joas Schilling ([nickvergessen](https://github.com/nickvergessen)), later maintained by PayBas. Now maintained by [avathar](https://www.avathar.be).
 
-**Version:** 3.0.12 (04/10/2026)
+**Version:** 3.0.13 (28/11/2026)
  
 #### Requirements
 - phpBB 3.3.0 or higher 
