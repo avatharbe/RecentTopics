@@ -3,7 +3,17 @@
 - 3.0.13 (unreleased) — bugfix release
 
   Fixes
-  - [FIX] Moderators see the green recycle icon on soft-deleted topics, linking to the deleted-topics queue. `S_TOPIC_DELETED` was checked by the templates but never assigned, and the templates rendered an empty link for it
+  - [FIX] Moderators see the green recycle icon on soft-deleted topics, linking to the deleted-topics queue. `S_TOPIC_DELETED` was checked by the templates but never assigned, and the templates rendered an empty link for it (#237)
+  - [FIX] PostgreSQL: boards carrying an empty "Excluded topic IDs" value from paybas/recenttopics 2.x no longer fail with "invalid input syntax for type integer" on the index, viewforum and the standalone pages. Excluded ids are now cast to integers and empty entries dropped (#232)
+  - [FIX] Who Is Online shows "Viewing Recent Topics" for visitors of the standalone pages instead of the raw `VIEWING_RECENT_TOPICS` key; the extension's language file was not loaded on viewonline.php (#233)
+  - [FIX] The per-forum "Display on Recent Topics" setting is respected for users who can read only one forum; the check was skipped for them, so a hidden forum's topics were still listed (#234)
+  - [FIX] "Unread only" now applies the same rules as the normal list: moved-topic shadows are left out (a moved topic no longer appears twice), the minimum topic type level and the "Sort by topic start time" setting are honoured, and topic icons are shown (#235)
+  - [FIX] The ACP settings page opens when the version check times out or cannot reach the server; the downloader's exception is caught and the version is shown as unknown (#236)
+  - [FIX] Recent Topics pages load only the topics they show: the list was fetching every allowed topic (up to the page cap) on each request and discarding all but the current page in PHP, which grew with the board when "Show all recent topic pages" was on. Topics with the same timestamp now keep a stable order across pages (#228)
+
+  Housekeeping
+  - [CHANGE] Unit tests for topic icons in the "Unread only" list and for paging the normal list
+  - [CHANGE] Removed the unused `EXTENSION_REQUIRES_330` language key from all language packs (#229)
 
 - 3.0.12 (04/10/2026) — bugfix release
 
