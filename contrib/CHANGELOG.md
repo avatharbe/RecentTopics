@@ -15,6 +15,7 @@
   - [CHANGE] Unit tests for topic icons in the "Unread only" list and for paging the normal list
   - [CHANGE] Removed the unused `EXTENSION_REQUIRES_330` language key from all language packs (#229)
   - [CHANGE] Boards upgrading from paybas/recenttopics 2.x: the old ACP modules are now removed through phpBB's module manager instead of direct SQL, so the ACP module tree stays consistent and the module cache is cleared. Only modules of the old extension are matched (#230)
+  - [CHANGE] `display_recent_topics()` and `fill_template()` split into smaller private methods; no behaviour change
 
 - 3.0.12 (04/10/2026) — bugfix release
 
