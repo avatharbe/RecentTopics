@@ -1,0 +1,34 @@
+{# PBWoW3 draws the arrow and page-jump icons itself with CSS (:after glyphs in theme/common.css),
+   so the Font Awesome <i> icons from styles/all would show twice. Markup follows PBWoW3's pagination.html. #}
+<ul>
+{% if RT_PAGINATION_BASE_URL and RT_PAGINATION_TOTAL_PAGES > 6 %}
+	<li class="dropdown-container dropdown-button-control dropdown-page-jump page-jump">
+		<a class="button button-icon-only dropdown-trigger" href="#" title="{{ lang('JUMP_TO_PAGE_CLICK') }}" role="button"><span class="sr-only">{{ RT_PAGINATION_PAGE_NUMBER }}</span></a>
+		<div class="dropdown">
+			<div class="pointer"><div class="pointer-inner"></div></div>
+			<ul class="dropdown-contents">
+				<li>{{ lang('JUMP_TO_PAGE') }}{{ lang('COLON') }}</li>
+				<li class="page-jump-form">
+					<input type="number" name="page-number" min="1" max="999999" title="{{ lang('JUMP_PAGE') }}" class="inputbox tiny" data-per-page="{{ RT_PAGINATION_PER_PAGE }}" data-base-url="{{ RT_PAGINATION_BASE_URL|e('html_attr') }}" data-start-name="{{ RT_PAGINATION_START_NAME }}" />
+					<input class="button2" value="{{ lang('GO') }}" type="button" />
+				</li>
+			</ul>
+		</div>
+	</li>
+{% endif %}
+{% for rt_pagination in loops.rt_pagination %}
+	{% if rt_pagination.S_IS_PREV %}
+		<li class="arrow previous"><a class="button button-icon-only" href="{{ rt_pagination.PAGE_URL }}" rel="prev" role="button">
+			<span class="sr-only">{{ lang('PREVIOUS') }}</span></a></li>
+	{% elseif rt_pagination.S_IS_CURRENT %}
+	<li class="active"><span>{{ rt_pagination.PAGE_NUMBER }}</span></li>
+	{% elseif rt_pagination.S_IS_ELLIPSIS %}
+	<li class="ellipsis" role="separator"><span>{{ lang('ELLIPSIS') }}</span></li>
+	{% elseif rt_pagination.S_IS_NEXT %}
+		<li class="arrow next"><a class="button button-icon-only" href="{{ rt_pagination.PAGE_URL }}" rel="next" role="button">
+			<span class="sr-only">{{ lang('NEXT') }}</span></a></li>
+	{% else %}
+		<li><a class="button" href="{{ rt_pagination.PAGE_URL }}" role="button">{{ rt_pagination.PAGE_NUMBER }}</a></li>
+	{% endif %}
+{% endfor %}
+</ul>

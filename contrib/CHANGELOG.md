@@ -13,6 +13,7 @@
   - [FIX] The "Jump to page" box in the Recent Topics pagination works: it appears on the index and the standalone pages when there are more than six pages, and on forum pages it no longer pages the forum's own topic list instead of Recent Topics (#224)
   - [FIX] Ad code is shown as the admin entered it: entities such as `&amp;` or `&copy;` no longer appear as literal text, and `&&` in an inline ad script is no longer turned into `&amp;&amp;`, which broke the script (#227)
   - [FIX] The standalone pages (`app.php/rt` and `app.php/rt/simple`) always show the pagination above and below the list. Members who chose "Show on side" got no page links there, because the pages followed the index placement setting (#226)
+  - [FIX] PBWoW3: the previous, next and page-jump buttons of the Recent Topics pagination show one icon instead of two. PBWoW3 draws these icons itself, so it now gets its own pagination template without the Font Awesome icons (#238)
 
   Housekeeping
   - [CHANGE] Minimum phpBB version raised to 3.3.1: bottom placement on forum pages uses the `viewforum_body_online_list_before` template event, which phpBB 3.3.0 does not have (#231)
