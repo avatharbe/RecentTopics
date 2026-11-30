@@ -2,6 +2,8 @@
 
 - 3.0.13 (unreleased) — bugfix release
 
+  Upgrading: disable the extension, replace the files, enable it again. Enabling runs the 3.0.13 migration; a plain file swap does not.
+
   Fixes
   - [FIX] Moderators see the green recycle icon on soft-deleted topics, linking to the deleted-topics queue. `S_TOPIC_DELETED` was checked by the templates but never assigned, and the templates rendered an empty link for it (#237)
   - [FIX] PostgreSQL: boards carrying an empty "Excluded topic IDs" value from paybas/recenttopics 2.x no longer fail with "invalid input syntax for type integer" on the index, viewforum and the standalone pages. Excluded ids are now cast to integers and empty entries dropped (#232)
@@ -16,6 +18,7 @@
   - [FIX] PBWoW3: the previous, next and page-jump buttons of the Recent Topics pagination show one icon instead of two. PBWoW3 draws these icons itself, so it now gets its own pagination template without the Font Awesome icons (#238)
 
   Housekeeping
+  - [CHANGE] New `release_3_0_13` migration owns the stored ad code (`rt_ads_code` in `phpbb_config_text`), so Delete data now removes it instead of leaving it behind. An ad code already saved is kept on upgrade (#225)
   - [CHANGE] Minimum phpBB version raised to 3.3.1: bottom placement on forum pages uses the `viewforum_body_online_list_before` template event, which phpBB 3.3.0 does not have (#231)
   - [CHANGE] Unit tests for topic icons in the "Unread only" list and for paging the normal list
   - [CHANGE] Removed the unused `EXTENSION_REQUIRES_330` language key from all language packs (#229)
