@@ -1,6 +1,6 @@
 ### Changelog
 
-- 3.0.13 (unreleased) — bugfix release
+- 3.0.13 (30/11/2026) — bugfix release
 
   Upgrading: disable the extension, replace the files, enable it again. Enabling runs the 3.0.13 migration; a plain file swap does not.
 
