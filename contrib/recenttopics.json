@@ -1,0 +1,20 @@
+{
+   "unstable":{
+      "3.3":{
+         "current":"3.0.13",
+         "download":"https://www.avathar.be/forum/app.php/dlext/details?df_id=35",
+         "announcement":null,
+         "eol":null,
+         "security":false
+      }
+   },
+   "stable":{
+      "3.3":{
+         "current":"3.0.13",
+         "download":"https://www.avathar.be/forum/app.php/dlext/details?df_id=35",
+         "announcement":null,
+         "eol":null,
+         "security":false
+      }
+   }
+}

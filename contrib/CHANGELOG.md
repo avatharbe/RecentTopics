@@ -1,5 +1,10 @@
 ### Changelog
 
+- 3.0.14 (unreleased)
+
+  Housekeeping
+  - [CHANGE] The version check reads `contrib/recenttopics.json` from this repository on GitHub instead of avathar.be, and the file is updated in each release commit (#239)
+
 - 3.0.13 (30/11/2026) — bugfix release
 
   Upgrading: disable the extension, replace the files, enable it again. Enabling runs the 3.0.13 migration; a plain file swap does not.
