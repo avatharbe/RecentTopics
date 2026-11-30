@@ -133,6 +133,8 @@ class listener implements EventSubscriberInterface
 			return;
 		}
 
+		// viewonline.php only loads core language files (#233)
+		$this->language->add_lang('recenttopics', 'avathar/recenttopics');
 		$event['location'] = $this->language->lang('VIEWING_RECENT_TOPICS');
 		$event['location_url'] = $this->helper->route(!empty($matches[1]) ? 'avathar_recenttopics_simple' : 'avathar_recenttopics_page');
 	}

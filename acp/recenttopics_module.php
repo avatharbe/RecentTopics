@@ -368,9 +368,19 @@ class recenttopics_module
 			$ssl = !empty($meta_data['extra']['version-check']['ssl']);
 			$port = $ssl ? 443 : 80;
 
+			// The downloader throws on timeouts, missing files and connection failures; treat those
+			// like any other failed check so the settings page still opens with an unknown version.
 			$file_downloader = new \phpbb\file_downloader();
-			$response = $file_downloader->get($host, $path, $file, $port);
-			$error = $file_downloader->get_error_string();
+			try
+			{
+				$response = $file_downloader->get($host, $path, $file, $port);
+				$error = $file_downloader->get_error_string();
+			}
+			catch (\phpbb\exception\runtime_exception $e)
+			{
+				$response = false;
+				$error = $e->getMessage();
+			}
 
 			if (!empty($error) || empty($response))
 			{

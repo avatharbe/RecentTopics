@@ -24,7 +24,6 @@ $lang = array_merge(
 	'RT_NO_TOPICS'		=> 'Немає нових тем.',
 	'LIKES'				=> 'Вподобання',
 	'VIEWING_RECENT_TOPICS'	=> 'Переглядає Останні Теми',
-	'EXTENSION_REQUIRES_330'	=> 'Це розширення потребує phpBB 3.3.0 або вище.',
 
 	// is_enableable() error messages
 	'RECENTTOPICS_PHP_VERSION_FAIL'		=> 'Це розширення вимагає PHP %1$s або вище. У вас встановлено PHP %2$s.',

@@ -40,7 +40,6 @@ $lang = array_merge($lang, array(
 	'RT_NO_TOPICS'		=> 'Il n’y a aucun nouveau sujet à afficher.',
 	'LIKES'				=> 'J’aime',
 	'VIEWING_RECENT_TOPICS'	=> 'Consulte les Sujets récents',
-	'EXTENSION_REQUIRES_330'	=> 'Cette extension nécessite phpBB 3.3.0 ou supérieur.',
 
 	// is_enableable() error messages
 	'RECENTTOPICS_PHP_VERSION_FAIL'		=> 'Cette extension nécessite PHP %1$s ou supérieur. Vous utilisez PHP %2$s.',

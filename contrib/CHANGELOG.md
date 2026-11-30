@@ -4,6 +4,8 @@
 
   Requires phpBB 4.0 and PHP 8.2. phpBB 3.3 boards stay on the 3.0.x line.
 
+  Includes every fix from 3.0.13 (see below). In the phpBB 4.0 templates, the page jump reads the `RT_PAGINATION_*` variables (#224) and Who Is Online loads the extension's language file before naming the standalone pages (#233).
+
   Changes
   - [CHANGE] Topic and status icons are rendered with phpBB 4.0's `Icon()` Twig function. phpBB 4.0 dropped prosilver's background folder icons and the Font Awesome 4 `.icon fa-*` classes, so rows showed no topic icon and the inline icons were blank
   - [CHANGE] Topic rows show the phpBB 4.0 SVG topic icon (normal, sticky, announcement, global, locked, moved, hot) with the "your topic" marker, from the new shared `rt_row_icon.html`
@@ -18,6 +20,31 @@
   Fixes
   - [FIX] Moderators see the recycle icon on soft-deleted topics, linking to the deleted-topics queue. `S_TOPIC_DELETED` was checked by the templates but never assigned (also fixed in 3.0.13)
   - [FIX] Who Is Online shows "Viewing Recent Topics" again for members on the standalone pages. phpBB 4.0 serves routes through `index.php` (`/index.php/rt`, `/index.php/rt/simple`), and the listener only recognised `app.php` session pages, so they were listed as the index page
+
+- 3.0.13 (30/11/2026) — bugfix release
+
+  Upgrading: disable the extension, replace the files, enable it again. Enabling runs the 3.0.13 migration; a plain file swap does not.
+
+  Fixes
+  - [FIX] Moderators see the green recycle icon on soft-deleted topics, linking to the deleted-topics queue. `S_TOPIC_DELETED` was checked by the templates but never assigned, and the templates rendered an empty link for it (#237)
+  - [FIX] PostgreSQL: boards carrying an empty "Excluded topic IDs" value from paybas/recenttopics 2.x no longer fail with "invalid input syntax for type integer" on the index, viewforum and the standalone pages. Excluded ids are now cast to integers and empty entries dropped (#232)
+  - [FIX] Who Is Online shows "Viewing Recent Topics" for visitors of the standalone pages instead of the raw `VIEWING_RECENT_TOPICS` key; the extension's language file was not loaded on viewonline.php (#233)
+  - [FIX] The per-forum "Display on Recent Topics" setting is respected for users who can read only one forum; the check was skipped for them, so a hidden forum's topics were still listed (#234)
+  - [FIX] "Unread only" now applies the same rules as the normal list: moved-topic shadows are left out (a moved topic no longer appears twice), the minimum topic type level and the "Sort by topic start time" setting are honoured, and topic icons are shown (#235)
+  - [FIX] The ACP settings page opens when the version check times out or cannot reach the server; the downloader's exception is caught and the version is shown as unknown (#236)
+  - [FIX] Recent Topics pages load only the topics they show: the list was fetching every allowed topic (up to the page cap) on each request and discarding all but the current page in PHP, which grew with the board when "Show all recent topic pages" was on. Topics with the same timestamp now keep a stable order across pages (#228)
+  - [FIX] The "Jump to page" box in the Recent Topics pagination works: it appears on the index and the standalone pages when there are more than six pages, and on forum pages it no longer pages the forum's own topic list instead of Recent Topics (#224)
+  - [FIX] Ad code is shown as the admin entered it: entities such as `&amp;` or `&copy;` no longer appear as literal text, and `&&` in an inline ad script is no longer turned into `&amp;&amp;`, which broke the script (#227)
+  - [FIX] The standalone pages (`app.php/rt` and `app.php/rt/simple`) always show the pagination above and below the list. Members who chose "Show on side" got no page links there, because the pages followed the index placement setting (#226)
+  - [FIX] PBWoW3: the previous, next and page-jump buttons of the Recent Topics pagination show one icon instead of two. PBWoW3 draws these icons itself, so it now gets its own pagination template without the Font Awesome icons (#238)
+
+  Housekeeping
+  - [CHANGE] New `release_3_0_13` migration owns the stored ad code (`rt_ads_code` in `phpbb_config_text`), so Delete data now removes it instead of leaving it behind. An ad code already saved is kept on upgrade (#225)
+  - [CHANGE] Minimum phpBB version raised to 3.3.1: bottom placement on forum pages uses the `viewforum_body_online_list_before` template event, which phpBB 3.3.0 does not have (#231)
+  - [CHANGE] Unit tests for topic icons in the "Unread only" list and for paging the normal list
+  - [CHANGE] Removed the unused `EXTENSION_REQUIRES_330` language key from all language packs (#229)
+  - [CHANGE] Boards upgrading from paybas/recenttopics 2.x: the old ACP modules are now removed through phpBB's module manager instead of direct SQL, so the ACP module tree stays consistent and the module cache is cleared. Only modules of the old extension are matched (#230)
+  - [CHANGE] `display_recent_topics()` and `fill_template()` split into smaller private methods; no behaviour change
 
 - 3.0.12 (04/10/2026) — bugfix release
 

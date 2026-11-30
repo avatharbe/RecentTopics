@@ -60,6 +60,8 @@ class topic_count_test extends \phpbb_test_case
 		$user->method('get_passworded_forums')->willReturn([]);
 
 		$queried = [];
+		$count_queries = 0;
+		$count_sql_arrays = [];
 		$db = $this->createMock(\phpbb\db\driver\driver_interface::class);
 		$db->method('sql_in_set')->willReturnCallback(function ($field, $ids) use (&$queried) {
 			if ($field === 'forum_id')
@@ -68,13 +70,29 @@ class topic_count_test extends \phpbb_test_case
 			}
 			return '1=1';
 		});
-		$db->method('sql_build_query')->willReturn('SELECT 1');
+		$db->method('sql_build_query')->willReturnCallback(function ($query_type, $sql_array) use (&$count_sql_arrays) {
+			if (strpos($sql_array['SELECT'], 'COUNT(') !== false)
+			{
+				$count_sql_arrays[] = $sql_array;
+			}
+			return 'SELECT 1';
+		});
 		$db->method('sql_query')->willReturn('result');
 		$db->method('sql_query_limit')->willReturn('result');
-		$db->method('sql_fetchfield')->willReturn(0);
+		$db->method('sql_fetchfield')->willReturnCallback(function () use (&$count_queries) {
+			$count_queries++;
+			return 12;
+		});
 		$db->method('sql_fetchrow')->willReturnCallback(function () use (&$queried) {
 			$forum_id = array_shift($queried);
 			return $forum_id === null ? false : ['forum_id' => $forum_id];
+		});
+
+		$dispatcher = new \phpbb\event\dispatcher();
+		$dispatcher->addListener('avathar.recenttopics.sql_pull_topics_list', function (\phpbb\event\data $event) {
+			$sql_array = $event['sql_array'];
+			$sql_array['WHERE'] .= ' AND t.topic_id <= 12';
+			$event['sql_array'] = $sql_array;
 		});
 
 		$rt = new \avathar\recenttopics\core\recenttopics(
@@ -94,7 +112,7 @@ class topic_count_test extends \phpbb_test_case
 			$this->createMock(\phpbb\language\language::class),
 			$content_visibility,
 			$db,
-			new \phpbb\event\dispatcher(),
+			$dispatcher,
 			$this->createMock(\phpbb\pagination::class),
 			$this->createMock(\phpbb\request\request_interface::class),
 			$this->createMock(\phpbb\template\template::class),
@@ -113,6 +131,12 @@ class topic_count_test extends \phpbb_test_case
 			sort($forum_ids);
 			$this->assertSame([1, 2], $forum_ids);
 		}
+
+		$this->assertSame(1, $count_queries, 'The normal list must run one eligible-topic count');
+		$this->assertCount(1, $count_sql_arrays, 'The event-modified eligible SQL must be counted once');
+		$this->assertStringContainsString('t.topic_id <= 12', $count_sql_arrays[0]['WHERE']);
+		$total_topics_limit = new \ReflectionProperty($rt, 'total_topics_limit');
+		$this->assertSame(12, $total_topics_limit->getValue($rt), 'All-pages mode must use the matching count');
 	}
 }
 }
