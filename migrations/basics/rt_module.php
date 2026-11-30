@@ -71,7 +71,7 @@ class rt_module extends \phpbb\db\migration\migration
 		foreach ($this->fetch_module_ids($sql) as $category_id)
 		{
 			$sql = 'SELECT COUNT(module_id) as cnt FROM ' . $this->table_prefix . 'modules
-				WHERE parent_id = ' . $category_id;
+				WHERE parent_id = ' . (int) $category_id;
 			$result = $this->db->sql_query($sql);
 			$children = (int) $this->db->sql_fetchfield('cnt');
 			$this->db->sql_freeresult($result);
