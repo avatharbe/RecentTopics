@@ -23,7 +23,6 @@ $lang = array_merge(
 	'RT_NO_TOPICS'		=> 'Žádná nedávná témata.',
 	'LIKES'				=> 'Lajky',
 	'VIEWING_RECENT_TOPICS'	=> 'Prohlíží Nedávná témata',
-	'EXTENSION_REQUIRES_330'	=> 'Tato extenze vyžaduje phpBB 3.3.0 nebo vyšší.',
 
 	// is_enableable() error messages
 	'RECENTTOPICS_PHP_VERSION_FAIL'		=> 'Toto rozšíření vyžaduje PHP %1$s nebo vyšší. Používáte PHP %2$s.',

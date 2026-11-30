@@ -2,7 +2,7 @@
 
 <a id="recent-topics"></a>
 
-{% if loops.rt_pagination|length and (S_LOCATION_TOP) %}
+{% if loops.rt_pagination|length %}
 <div class="action-bar">
     <div class="pagination">
         {% INCLUDE '@avathar_recenttopics/rt_pagination.html' %}
@@ -110,7 +110,7 @@
 </div>
 {% endfor %}
 
-{% if loops.rt_pagination|length and (S_LOCATION_BOTTOM) %}
+{% if loops.rt_pagination|length %}
 <div class="action-bar">
     <div class="pagination">
         {% INCLUDE '@avathar_recenttopics/rt_pagination.html' %}

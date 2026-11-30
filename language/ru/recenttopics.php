@@ -23,7 +23,6 @@ $lang = array_merge($lang, array(
 	'RT_NO_TOPICS'	=> 'Нет последних тем для отображения.',
 	'LIKES'				=> 'Лайки',
 	'VIEWING_RECENT_TOPICS'	=> 'Просматривает Последние темы',
-	'EXTENSION_REQUIRES_330'	=> 'Это расширение требует phpBB 3.3.0 или выше.',
 
 	// is_enableable() error messages
 	'RECENTTOPICS_PHP_VERSION_FAIL'		=> 'Это расширение требует PHP %1$s или выше. У вас установлен PHP %2$s.',

@@ -44,4 +44,22 @@ class template_vars_test extends \phpbb_test_case
 	{
 		$this->assertStringNotContainsString('VIEW_LATEST_POST', file_get_contents($file));
 	}
+
+	/**
+	 * generate_template_pagination() is called with the block name rt_pagination, so phpBB
+	 * prefixes the scalar variables: RT_PAGINATION_BASE_URL, RT_PAGINATION_TOTAL_PAGES, etc.
+	 * The unprefixed names are empty on the index and standalone pages, and on viewforum they
+	 * hold the forum list's own pagination, so the page jump paged the wrong list (#224).
+	 * Loop variables (rt_pagination.PAGE_NUMBER) are fine.
+	 */
+	public function test_rt_pagination_uses_prefixed_vars()
+	{
+		$template = file_get_contents(dirname(__DIR__, 2) . '/styles/all/template/rt_pagination.html');
+
+		preg_match_all('/(?<![A-Za-z_.])(BASE_URL|TOTAL_PAGES|PER_PAGE|START_NAME|PAGE_NUMBER)\b/', $template, $matches);
+		$this->assertSame([], $matches[0], 'rt_pagination.html reads unprefixed pagination variables');
+
+		$this->assertStringContainsString('RT_PAGINATION_BASE_URL', $template);
+		$this->assertStringContainsString('RT_PAGINATION_TOTAL_PAGES', $template);
+	}
 }
