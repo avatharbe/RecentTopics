@@ -1,13 +1,13 @@
 <ul>
-{% if BASE_URL and TOTAL_PAGES > 6 %}
+{% if RT_PAGINATION_BASE_URL and RT_PAGINATION_TOTAL_PAGES > 6 %}
 	<li class="dropdown-container dropdown-button-control dropdown-page-jump page-jump">
-		<a class="button button-icon-only dropdown-trigger" href="#" title="{{ lang('JUMP_TO_PAGE_CLICK') }}" role="button"><i class="icon fa-level-{% if S_CONTENT_DIRECTION == 'rtl' %}up{% else %}down{% endif %} fa-rotate-270" aria-hidden="true"></i><span class="sr-only">{{ PAGE_NUMBER }}</span></a>
+		<a class="button button-icon-only dropdown-trigger" href="#" title="{{ lang('JUMP_TO_PAGE_CLICK') }}" role="button"><i class="icon fa-level-{% if S_CONTENT_DIRECTION == 'rtl' %}up{% else %}down{% endif %} fa-rotate-270" aria-hidden="true"></i><span class="sr-only">{{ RT_PAGINATION_PAGE_NUMBER }}</span></a>
 		<div class="dropdown">
 			<div class="pointer"><div class="pointer-inner"></div></div>
 			<ul class="dropdown-contents">
 				<li>{{ lang('JUMP_TO_PAGE') }}{{ lang('COLON') }}</li>
 				<li class="page-jump-form">
-					<input type="number" name="page-number" min="1" max="999999" title="{{ lang('JUMP_PAGE') }}" class="inputbox tiny" data-per-page="{{ PER_PAGE }}" data-base-url="{{ BASE_URL|e('html_attr') }}" data-start-name="{{ START_NAME }}" />
+					<input type="number" name="page-number" min="1" max="999999" title="{{ lang('JUMP_PAGE') }}" class="inputbox tiny" data-per-page="{{ RT_PAGINATION_PER_PAGE }}" data-base-url="{{ RT_PAGINATION_BASE_URL|e('html_attr') }}" data-start-name="{{ RT_PAGINATION_START_NAME }}" />
 					<input class="button2" value="{{ lang('GO') }}" type="button" />
 				</li>
 			</ul>

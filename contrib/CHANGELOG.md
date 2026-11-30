@@ -10,6 +10,7 @@
   - [FIX] "Unread only" now applies the same rules as the normal list: moved-topic shadows are left out (a moved topic no longer appears twice), the minimum topic type level and the "Sort by topic start time" setting are honoured, and topic icons are shown (#235)
   - [FIX] The ACP settings page opens when the version check times out or cannot reach the server; the downloader's exception is caught and the version is shown as unknown (#236)
   - [FIX] Recent Topics pages load only the topics they show: the list was fetching every allowed topic (up to the page cap) on each request and discarding all but the current page in PHP, which grew with the board when "Show all recent topic pages" was on. Topics with the same timestamp now keep a stable order across pages (#228)
+  - [FIX] The "Jump to page" box in the Recent Topics pagination works: it appears on the index and the standalone pages when there are more than six pages, and on forum pages it no longer pages the forum's own topic list instead of Recent Topics (#224)
 
   Housekeeping
   - [CHANGE] Minimum phpBB version raised to 3.3.1: bottom placement on forum pages uses the `viewforum_body_online_list_before` template event, which phpBB 3.3.0 does not have (#231)
