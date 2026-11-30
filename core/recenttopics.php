@@ -357,7 +357,7 @@ class recenttopics
 		{
 			$this->total_topics_limit = $this->topics_per_page * (int) $this->config['rt_page_numbermax'];
 		}
-		else
+		else if ($this->unread_only && $this->user->data['user_id'] != ANONYMOUS)
 		{
 			$sql_array = $this->get_allowed_topics_sql($this->excluded_topics, $min_topic_level);
 			$count_sql_array = $sql_array;
@@ -550,21 +550,14 @@ class recenttopics
 	 * Select the topic ids for the current page into $topic_list.
 	 *
 	 * Takes one of two routes: phpBB's own get_unread_topics() when the user asked for unread only
-	 * and is logged in, otherwise the custom query from get_allowed_topics_sql(). Either way the
-	 * rows are walked in full so the total can be counted while only the current page is kept, and
-	 * $forums, $obtain_icons and $rtstart are set up for the render step along the way.
+	 * and is logged in, otherwise the custom query from get_allowed_topics_sql(). The normal route
+	 * counts all eligible topics but fetches only the current page; both routes set up $topic_list,
+	 * $forums, $obtain_icons and $rtstart for the render step.
 	 *
 	 * @return int Total number of topics available, used to size the pagination
 	 */
 	private function get_topic_list()
 	{
-		$this->rtstart = max(0, $this->rtstart);
-
-		if ($this->total_topics_limit > 0)
-		{
-			$this->rtstart = min((int) $this->rtstart, $this->total_topics_limit);
-		}
-
 		$this->forums = $this->topic_list = array();
 		$topics_count = 0;
 		$this->obtain_icons = false;
@@ -574,6 +567,13 @@ class recenttopics
 		// Either use the phpBB core function to get unread topics, or the custom function for default behavior
 		if ($this->unread_only && $this->user->data['user_id'] != ANONYMOUS)
 		{
+			$this->rtstart = max(0, $this->rtstart);
+
+			if ($this->total_topics_limit > 0)
+			{
+				$this->rtstart = min((int) $this->rtstart, $this->total_topics_limit);
+			}
+
 			// Get unread topics
 			$sql_extra = ' AND ' . $this->db->sql_in_set('t.topic_id', $this->excluded_topics, true);
 			$sql_extra .= ' AND ' . $this->content_visibility->get_forums_visibility_sql('topic', $this->forum_ids, $table_alias = 't.');
@@ -598,42 +598,39 @@ class recenttopics
 		}
 		else
 		{
-			// Get allowed topics
+			// Get count of allowed topics
 			$sql_array = $this->get_allowed_topics_sql($this->excluded_topics, $min_topic_level);
 			$count_sql_array = $sql_array;
 			$count_sql_array['SELECT'] = 'COUNT(t.topic_id) as topic_count';
 			unset($count_sql_array['ORDER_BY']);
-
 			$sql = $this->db->sql_build_query('SELECT', $count_sql_array);
 			$result = $this->db->sql_query($sql);
 			$num_rows = (int) $this->db->sql_fetchfield('topic_count');
 			$this->db->sql_freeresult($result);
 
-			//load topics list
+			$max_pages = (int) $this->config['rt_page_numbermax'];
+			if ((int) $this->config['rt_page_number'] == 0 && $max_pages > 0)
+			{
+				$num_rows = min($num_rows, max(0, $this->topics_per_page * $max_pages));
+			}
+			$this->total_topics_limit = $num_rows;
+
+			if ($num_rows <= 0 || $this->topics_per_page <= 0)
+			{
+				return $num_rows;
+			}
+
+			$this->rtstart = (int) $this->pagination->validate_start((int) $this->rtstart, $this->topics_per_page, $num_rows);
+			$topics_count = $num_rows;
+
+			// Load only the topics on the requested page.
 			$sql = $this->db->sql_build_query('SELECT', $sql_array);
+			$page_size = min($this->topics_per_page, $num_rows - $this->rtstart);
+			$result = $this->db->sql_query_limit($sql, $page_size, $this->rtstart);
 
-			if ($this->total_topics_limit > 0)
+			if ($result !== null && $result !== false)
 			{
-				$result = $this->db->sql_query_limit($sql, $this->total_topics_limit);
-			}
-			else
-			{
-				$result = $this->db->sql_query($sql);
-			}
-
-			if ($result != null)
-			{
-				$this->rtstart = min($num_rows - 1 , $this->rtstart);
-			}
-			else
-			{
-				$this->rtstart = 0;
-			}
-
-			while ($row = $this->db->sql_fetchrow($result))
-			{
-				$topics_count++;
-				if (($topics_count > $this->rtstart) && ($topics_count <= ($this->rtstart + $this->topics_per_page)))
+				while ($row = $this->db->sql_fetchrow($result))
 				{
 					$this->topic_list[] = $row['topic_id'];
 
@@ -650,8 +647,8 @@ class recenttopics
 						$this->obtain_icons = true;
 					}
 				}
+				$this->db->sql_freeresult($result);
 			}
-			$this->db->sql_freeresult($result);
 		}
 		return $topics_count;
 	}
@@ -691,7 +688,7 @@ class recenttopics
 			'WHERE'     => $this->db->sql_in_set('t.topic_id', $excluded_topics, true) . '
 					AND t.topic_status <> ' . ITEM_MOVED . '
 					AND ' . $this->content_visibility->get_forums_visibility_sql('topic', $this->forum_ids, $table_alias = 't.'),
-			'ORDER_BY'  => 't.' . $this->sort_topics . ' DESC',
+			'ORDER_BY'  => 't.' . $this->sort_topics . ' DESC, t.topic_id DESC',
 		);
 
 		// Check if we want all topics, or only stickies/announcements/globals
@@ -744,6 +741,12 @@ class recenttopics
 	 */
 	private function get_topics_sql()
 	{
+		$order_by = 't.' . $this->sort_topics . ' DESC';
+		if (!($this->unread_only && $this->user->data['user_id'] != ANONYMOUS))
+		{
+			$order_by .= ', t.topic_id DESC';
+		}
+
 		$sql_array = array(
 			'SELECT'    => 't.*, f.forum_name, tp.topic_posted',
 			'FROM'      => array(TOPICS_TABLE => 't'),
@@ -758,7 +761,7 @@ class recenttopics
 				),
 			),
 			'WHERE'     => $this->db->sql_in_set('t.topic_id', $this->topic_list),
-			'ORDER_BY'  => 't.' . $this->sort_topics . ' DESC',
+			'ORDER_BY'  => $order_by,
 		);
 		if ($this->display_parent_forums)
 		{

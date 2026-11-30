@@ -366,6 +366,7 @@ class recenttopics_events_test extends \phpbb_test_case
 		$dispatcher->addListener('avathar.recenttopics.sql_pull_topics_list', function (\phpbb\event\data $event) {
 			$sql              = $event['sql_array'];
 			$sql['LIMIT']     = 99;
+			$sql['ORDER_BY'] = 'listener order';
 			$event['sql_array'] = $sql;
 		});
 
@@ -373,6 +374,43 @@ class recenttopics_events_test extends \phpbb_test_case
 		$result = $this->call_private($rt, 'get_allowed_topics_sql', [[], 0]);
 
 		$this->assertSame(99, $result['LIMIT'], 'Listener modification to sql_array was not applied');
+		$this->assertSame('listener order', $result['ORDER_BY'], 'Listener ordering override was not applied');
+	}
+
+	/**
+	 * @covers \avathar\recenttopics\core\recenttopics::get_allowed_topics_sql
+	 * @covers \avathar\recenttopics\core\recenttopics::get_topics_sql
+	 */
+	public function test_normal_topic_ordering_uses_id_tie_breaker_but_unread_does_not()
+	{
+		$list_rt = $this->make_rt_for_sql_list_event(new \phpbb\event\dispatcher());
+		foreach (['topic_last_post_time', 'topic_time'] as $sort_column)
+		{
+			$this->set_private($list_rt, 'sort_topics', $sort_column);
+			$sql_array = $this->call_private($list_rt, 'get_allowed_topics_sql', [[], 0]);
+			$this->assertSame('t.' . $sort_column . ' DESC, t.topic_id DESC', $sql_array['ORDER_BY']);
+		}
+
+		$detail_orderings = [];
+		$dispatcher = new \phpbb\event\dispatcher();
+		$dispatcher->addListener('avathar.recenttopics.sql_pull_topics_data', function (\phpbb\event\data $event) use (&$detail_orderings) {
+			$detail_orderings[] = $event['sql_array']['ORDER_BY'];
+		});
+		$data_rt = $this->make_rt_for_sql_data_event($dispatcher);
+		$this->set_private($data_rt, 'unread_only', false);
+		foreach (['topic_last_post_time', 'topic_time'] as $sort_column)
+		{
+			$this->set_private($data_rt, 'sort_topics', $sort_column);
+			$this->call_private($data_rt, 'get_topics_sql');
+		}
+		$this->assertSame([
+			't.topic_last_post_time DESC, t.topic_id DESC',
+			't.topic_time DESC, t.topic_id DESC',
+		], $detail_orderings);
+
+		$this->set_private($data_rt, 'unread_only', true);
+		$this->call_private($data_rt, 'get_topics_sql');
+		$this->assertSame('t.topic_time DESC', end($detail_orderings), 'Registered unread detail ordering must remain unchanged');
 	}
 
 	// =======================================================================
@@ -410,11 +448,18 @@ class recenttopics_events_test extends \phpbb_test_case
 		$dispatcher->addListener('avathar.recenttopics.sql_pull_topics_data', function (\phpbb\event\data $event) {
 			$sql             = $event['sql_array'];
 			$sql['LIMIT']    = 77;
+			$sql['ORDER_BY'] = 'listener detail order';
 			$event['sql_array'] = $sql;
 		});
 
 		// DB needs to accept the modified query
-		$db = $this->make_db_stub();
+		$db = $this->createMock(\phpbb\db\driver\driver_interface::class);
+		$db->method('sql_in_set')->willReturn('t.topic_id NOT IN (0)');
+		$built_order = null;
+		$db->method('sql_build_query')->willReturnCallback(function ($query_type, $sql_array) use (&$built_order) {
+			$built_order = $sql_array['ORDER_BY'];
+			return 'SELECT 1';
+		});
 		$db->method('sql_query_limit')->willReturn('fake_result');
 		$db->method('sql_fetchrow')->willReturn(false);
 		$db->method('sql_freeresult')->willReturn(null);
@@ -434,6 +479,7 @@ class recenttopics_events_test extends \phpbb_test_case
 		$this->call_private($rt, 'get_topics_sql');
 		$this->assertSame(77, $legacy_received['LIMIT'] ?? null,
 			'Legacy alias did not see the modification made by the new event listener');
+		$this->assertSame('listener detail order', $built_order, 'Listener ordering override was not used for the detail query');
 	}
 
 	/**

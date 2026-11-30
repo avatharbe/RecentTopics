@@ -45,11 +45,16 @@ tests/
 ├── controller/
 │   └── page_controller_test.php   Dedicated /rt and /rt/simple page controller
 ├── core/
-│   ├── announcements_first_test.php   ACP "Show announcements first" setting
+│   ├── announcements_first_test.php   Page-local announcement ordering
 │   ├── forum_list_test.php        Which forums the list may draw topics from
-│   ├── topic_count_test.php       "Show all pages" count uses the forum list
-│   ├── topic_likes_test.php       ACP "Show like counts" setting
-│   └── recenttopics_events_test.php   Public event API contract (contrib/events.md)
+│   ├── normal_topic_pagination_test.php  Bounded normal-list page selection
+│   ├── normal_topic_pagination_regression.php SQLite pagination regression
+│   ├── recenttopics_events_test.php   Public event API and query ordering
+│   ├── single_accessible_forum.php  Recent Topics setting with one readable forum
+│   ├── topic_count_test.php       Single forum-scoped count for pagination
+│   ├── topic_icons_unread_test.php  Topic icons in unread-only lists
+│   ├── topic_icons_unread_regression.php  Standalone unread-icon regression
+│   └── topic_likes_test.php       ACP "Show like counts" setting
 ├── language/
 │   └── viewonline_lang_test.php   Who Is Online label in every language pack
 ├── template/
@@ -191,14 +196,24 @@ It builds `core\recenttopics` with a mocked `auth` (returning the readable forum
 ## 6. Page count (`core/topic_count_test.php`)
 
 **What this code does:**
-With "Show all recent topic pages" (`rt_page_number`) on, `display_recent_topics()` counts the user's recent topics to set the page limit. The count must use the same forum list as the topic list itself.
+The normal list counts eligible topics after the user's readable forum list is known. That count is the pagination total; when all pages are disabled and the configured maximum is positive, the total is capped to the allowed page range. Registered-user unread-only counting remains separate.
 
 **What this test file does:**
-It runs `display_recent_topics()` with mocked `auth`, `user`, `db` and `content_visibility`, a real event dispatcher, and `rt_page_number = 1`. The `content_visibility` mock records the forum ids each topic query is scoped to.
+It runs `display_recent_topics()` with mocked `auth`, `user`, `db` and `content_visibility`, a real event dispatcher, and `rt_page_number = 1`. It records the count SQL, verifies its event-added filter and forum scope, checks that the normal branch counts once, and checks the resulting total.
 
 | Test | Scenario | What it verifies |
 |------|----------|-----------------|
-| `test_page_count_query_uses_forum_list` | Readable forums 1 and 2; "Show all pages" on | Every topic query, including the page count, is scoped to forums 1 and 2. Before the fix the count ran before `get_forum_list()` and got `null`, so it only counted forums where the user has `m_approve` (#195) |
+| `test_page_count_query_uses_forum_list` | Readable forums 1 and 2; "Show all pages" on | The event-filtered count uses forums 1 and 2 and runs once. Before the forum-scope fix, the count ran before `get_forum_list()` and got `null`, so it only counted forums where the user has `m_approve` (#195) |
+
+### Normal page retrieval and stable ordering
+
+`core/normal_topic_pagination_test.php` checks the worker's bounded normal-topic query arguments and selected IDs for first, middle, partial-last, negative, out-of-range, capped, and guest-fallback requests. It also checks empty results, zero page size, and the count returned for pagination. Run the standalone SQLite regression with:
+
+```bash
+php tests/core/normal_topic_pagination_regression.php
+```
+
+That regression executes the count and page queries against SQLite, verifies event-filtered counts and rendered pagination totals for all-pages, positive-cap, zero-cap, and zero-result cases, and covers equal-time adjacent pages in both sort modes. It checks detail ordering and that announcement reordering only affects topics already selected for the page. `core/recenttopics_events_test.php` verifies default tie-breakers, event ordering overrides, and unchanged registered-user unread detail ordering; `core/topic_icons_unread_test.php` covers the unread rendering path.
 
 ---
 
@@ -308,7 +323,7 @@ Logs in as the admin account, optionally creates topics or changes config values
 
 ## What is NOT tested (and why)
 
-- **`core/recenttopics.php` (the query builder itself)**: The private methods that build SQL are tested indirectly via the event contract tests (which inject and observe modifications) and the functional tests (which verify the final rendered output). Dedicated query-builder unit tests would require mocking phpBB's content visibility API in detail and are deferred until the query logic is refactored into smaller, independently testable pieces.
+- **Full board integration for `core/recenttopics.php`**: Focused tests cover normal-list counts, bounded SQLite page queries, event-modified SQL, tie ordering, and unread-icon behavior. They do not replace the functional tests that exercise the worker with a complete phpBB installation, real permissions, and rendered pages.
 - **Migrations**: The test framework runs migrations automatically as part of the functional test setup. A broken migration causes the functional tests to fail to start — so migrations are tested implicitly.
 - **ACP module**: The ACP module (`acp/recenttopics_module.php`) delegates to phpBB's module framework. Testing it requires a full admin session. It is better covered by manual testing or a dedicated ACP functional test in a future iteration.
 - **Language files**: These are static key-value arrays. Typos are caught by visual inspection, not unit tests.
