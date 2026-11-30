@@ -293,6 +293,51 @@ class recenttopics
 			));
 		}
 
+		$this->load_settings($tpl_loopname, $context);
+
+		$this->get_forum_list();
+		// No forums to display
+		if (count($this->forum_ids) == 0)
+		{
+			return;
+		}
+
+		$this->set_page_cap();
+
+		$topics_count = $this->get_topic_list();
+
+		if (count($this->topic_list) == 0)
+		{
+			return;
+		}
+		// If topics to display
+
+		// Grab icons
+		$this->icons = array();
+		if ($this->obtain_icons)
+		{
+			$this->icons = $this->cache->obtain_icons();
+		}
+
+		$topic_tracking_info = $this->get_topic_tracking_info();
+		$ads_index_code = $this->get_ads_code();
+		$this->assign_display_vars($tpl_loopname, $context, $ads_index_code);
+
+		$this->fill_template($tpl_loopname, $topic_tracking_info, $topics_count);
+	}
+
+	/**
+	 * Read the board settings and, where the user may override them, the user's preferences.
+	 *
+	 * Sets display_parent_forums, location, unread_only, rtstart, topics_per_page, excluded_topics
+	 * and sort_topics.
+	 *
+	 * @param  string $tpl_loopname Template block name; also prefixes the start request variable
+	 * @param  string $context      'index' or 'viewforum', which picks the location setting
+	 * @return void
+	 */
+	private function load_settings($tpl_loopname, $context)
+	{
 		//display parent forums
 		$this->display_parent_forums = $this->config['rt_parents'];
 
@@ -333,21 +378,22 @@ class recenttopics
 		$array_filter = array_filter(explode(',', $this->config['rt_anti_topics']), 'strlen');
 		$this->excluded_topics = array_map('intval', $array_filter);
 
-		$min_topic_level = $this->config['rt_min_topic_level'];
-
 		$this->sort_topics = $this->config['rt_sort_start_time'] ? 'topic_time' : 'topic_last_post_time';
 		// if user can set recent topic sorting order and it is set then use the preference
 		if ($this->auth->acl_get('u_rt_sort_start_time') && isset($this->user->data['user_rt_sort_start_time']))
 		{
 			$this->sort_topics = $this->user->data['user_rt_sort_start_time'] ? 'topic_time' : 'topic_last_post_time';
 		}
+	}
 
-		$this->get_forum_list();
-		// No forums to display
-		if (count($this->forum_ids) == 0)
-		{
-			return;
-		}
+	/**
+	 * Set total_topics_limit, the most topics the list may page through.
+	 *
+	 * @return void
+	 */
+	private function set_page_cap()
+	{
+		$min_topic_level = $this->config['rt_min_topic_level'];
 
 		//limit number of pages to be shown
 		// compute as product of topics per page and max number of pages.
@@ -369,23 +415,17 @@ class recenttopics
 			$this->db->sql_freeresult($result);
 
 		}
+	}
 
-		$topics_count = $this->get_topic_list();
-
-		if (count($this->topic_list) == 0)
-		{
-			return;
-		}
-		// If topics to display
-
-		// Grab icons
-		$this->icons = array();
-		if ($this->obtain_icons)
-		{
-			$this->icons = $this->cache->obtain_icons();
-		}
-
-		// Borrowed from search.php
+	/**
+	 * Read-tracking data for the listed topics, per forum, so unread topics can be marked.
+	 *
+	 * Borrowed from search.php.
+	 *
+	 * @return array Last-read times keyed by forum id, then topic id
+	 */
+	private function get_topic_tracking_info()
+	{
 		$topic_tracking_info = array();
 		foreach ($this->forums as $forum_id => $forum)
 		{
@@ -414,6 +454,16 @@ class recenttopics
 			}
 		}
 
+		return $topic_tracking_info;
+	}
+
+	/**
+	 * The advertisement code to show in the block, after listeners have had their say.
+	 *
+	 * @return string|false The ad HTML, or false when ads are off or empty
+	 */
+	private function get_ads_code()
+	{
 		$ads_index_code = false;
 		if (!empty($this->config['rt_ads_enable']))
 		{
@@ -434,6 +484,19 @@ class recenttopics
 		$vars = ['ads_index_code'];
 		extract($this->dispatcher->trigger_event('avathar.recenttopics.modify_ads_code', compact($vars)));
 
+		return $ads_index_code;
+	}
+
+	/**
+	 * Assign the block-wide template variables: location switches, images, ads and Post Love.
+	 *
+	 * @param  string       $tpl_loopname   Template block name
+	 * @param  string       $context        'index' or 'viewforum'
+	 * @param  string|false $ads_index_code Ad HTML from get_ads_code()
+	 * @return void
+	 */
+	private function assign_display_vars($tpl_loopname, $context, $ads_index_code)
+	{
 		$location_prefix = ($context === 'viewforum') ? 'S_VF_LOCATION_' : 'S_LOCATION_';
 
 		$tpl_vars = array(
@@ -456,8 +519,6 @@ class recenttopics
 		}
 
 		$this->template->assign_vars($tpl_vars);
-
-		$this->fill_template($tpl_loopname, $topic_tracking_info, $topics_count);
 	}
 
 	/**
@@ -824,7 +885,6 @@ class recenttopics
 	{
 		// get topics from db
 		$rowset = $this->get_topics_sql();
-		$topic_icons = array();
 
 		// Move this page's announcements and global announcements to its top (issue #201)
 		if (!empty($this->config['rt_announcements_first']))
@@ -872,210 +932,257 @@ class recenttopics
 				)
 			);
 
+			$has_topic_icons = false;
 			foreach ($rowset as $row)
 			{
-				$topic_id = $row['topic_id'];
-				$forum_id = $row['forum_id'];
-				$s_type_switch_test = ($row['topic_type'] == POST_ANNOUNCE || $row['topic_type'] == POST_GLOBAL) ? 1 : 0;
-				$replies            = $this->content_visibility->get_count('topic_posts', $row, $forum_id) - 1;
-				if ($row['topic_status'] == ITEM_MOVED)
+				if ($this->display_topic_row($row, $tpl_loopname, $topic_tracking_info, $topic_likes))
 				{
-					$topic_id = $row['topic_moved_id'];
-					$unread_topic = false;
-				}
-				else
-				{
-					$unread_topic = (isset($topic_tracking_info[$forum_id][$row['topic_id']]) && $row['topic_last_post_time'] > $topic_tracking_info[$forum_id][$row['topic_id']]) ? true : false;
-				}
-				// Get folder img, topic status/type related information
-				$folder_img = $folder_alt = $topic_type = '';
-				if ($this->unread_only)
-				{
-					topic_status($row, $replies, true, $folder_img, $folder_alt, $topic_type);
-					$unread_topic = true;
-				}
-				else
-				{
-					if (isset($topic_tracking_info[$forum_id][$row['topic_id']]) && $row['topic_last_post_time'] > $topic_tracking_info[$forum_id][$row['topic_id']])
-					{
-						topic_status($row, $replies, true, $folder_img, $folder_alt, $topic_type);
-					}
-					else
-					{
-						topic_status($row, $replies, false, $folder_img, $folder_alt, $topic_type);
-					}
-					if (isset($topic_tracking_info[$forum_id][$row['topic_id']]) && $row['topic_last_post_time'] > $topic_tracking_info[$forum_id][$row['topic_id']])
-					{
-						$unread_topic = true;
-					}
-					else
-					{
-						$unread_topic = false;
-					}
-				}
-				$view_topic_url = append_sid("{$this->root_path}viewtopic.$this->phpEx", 'f=' . $forum_id . '&amp;t=' . $topic_id);
-				$view_forum_url = append_sid("{$this->root_path}viewforum.$this->phpEx", 'f=' . $forum_id);
-				$topic_unapproved = ($row['topic_visibility'] == ITEM_UNAPPROVED && $this->auth->acl_get('m_approve', $forum_id));
-				$posts_unapproved = ($row['topic_visibility'] == ITEM_APPROVED && $row['topic_posts_unapproved'] && $this->auth->acl_get('m_approve', $forum_id));
-				$u_mcp_queue   = ($topic_unapproved || $posts_unapproved) ? append_sid("{$this->root_path}mcp.$this->phpEx", 'i=queue&amp;mode=' . ($topic_unapproved ? 'approve_details' : 'unapproved_posts') . "&amp;t=$topic_id", true, $this->user->session_id) : '';
-				$topic_deleted = $row['topic_visibility'] == ITEM_DELETED;
-				$u_mcp_queue   = (!$u_mcp_queue && $topic_deleted) ? append_sid("{$this->root_path}mcp.$this->phpEx", 'i=queue&amp;mode=deleted_topics&amp;t=' . $topic_id, true, $this->user->session_id) : $u_mcp_queue;
-				$s_type_switch = ($row['topic_type'] == POST_ANNOUNCE || $row['topic_type'] == POST_GLOBAL) ? 1 : 0;
-
-				if (!empty($this->icons[$row['icon_id']]))
-				{
-					$topic_icons[] = $topic_id;
-				}
-				topic_status($row, $replies, $unread_topic, $folder_img, $folder_alt, $topic_type);
-				$topic_title = censor_text($row['topic_title']);
-				$prefix      = '';
-
-				/**
-				 * Event to modify the topic title
-				 *
-				 * @event avathar.recenttopics.modify_topictitle
-				 * @var   array    row      the forum row
-				 * @var   string    prefix  the topic title prefix
-				 * @since 3.0.0
-				 */
-
-				$vars = array('row', 'prefix');
-				extract($this->dispatcher->trigger_event('avathar.recenttopics.modify_topictitle', compact($vars)));
-
-				$topic_title = $prefix === '' ? $topic_title : $prefix . ' ' . $topic_title;
-				$last_post_subject = censor_text($row['topic_last_post_subject']);
-				if ($prefix != '')
-				{
-					$last_post_subject = $prefix . ' ' . $last_post_subject;
-				}
-				list($topic_author, $topic_author_color, $topic_author_full, $u_topic_author, $last_post_author, $last_post_author_colour, $last_post_author_full, $u_last_post_author) = $this->get_username_strings($row);
-				//load language
-				$this->language->add_lang('recenttopics', 'avathar/recenttopics');
-				$tpl_ary = array(
-					'FORUM_ID'                => $forum_id,
-					'TOPIC_ID'                => $topic_id,
-					'TOPIC_AUTHOR'            => $topic_author,
-					'TOPIC_AUTHOR_COLOUR'     => $topic_author_color,
-					'TOPIC_AUTHOR_FULL'       => $topic_author_full,
-					'U_TOPIC_AUTHOR'          => $u_topic_author,
-					'FIRST_POST_TIME'         => $this->user->format_date($row['topic_time']),
-					'LAST_POST_SUBJECT'       => $last_post_subject,
-					'LAST_POST_TIME'          => $this->user->format_date($row['topic_last_post_time']),
-					'LAST_VIEW_TIME'          => $this->user->format_date($row['topic_last_view_time']),
-					'LAST_POST_AUTHOR'        => $last_post_author,
-					'LAST_POST_AUTHOR_COLOUR' => $last_post_author_colour,
-					'LAST_POST_AUTHOR_FULL'   => $last_post_author_full,
-					'U_LAST_POST_AUTHOR'      => $u_last_post_author,
-					'REPLIES'     => $replies,
-					'VIEWS'       => $row['topic_views'],
-					'TOPIC_LIKES' => isset($topic_likes[$topic_id]) ? $topic_likes[$topic_id] : 0,
-					'TOPIC_TITLE' => $topic_title,
-					'FORUM_NAME'  => $row['forum_name'],
-					'TOPIC_TYPE'           => $topic_type,
-					'TOPIC_IMG_STYLE'      => $folder_img,
-					'TOPIC_FOLDER_IMG'     => $this->user->img($folder_img, $folder_alt),
-					'TOPIC_FOLDER_IMG_ALT' => $this->language->lang($folder_alt),
-					'TOPIC_ICON_IMG'        => (!empty($this->icons[$row['icon_id']])) ? $this->icons[$row['icon_id']]['img'] : '',
-					'TOPIC_ICON_IMG_WIDTH'  => (!empty($this->icons[$row['icon_id']])) ? $this->icons[$row['icon_id']]['width'] : '',
-					'TOPIC_ICON_IMG_HEIGHT' => (!empty($this->icons[$row['icon_id']])) ? $this->icons[$row['icon_id']]['height'] : '',
-					'ATTACH_ICON_IMG'       => ($this->auth->acl_get('u_download') && $this->auth->acl_get('f_download', $forum_id) && $row['topic_attachment']) ? $this->user->img('icon_topic_attach', $this->language->lang('TOTAL_ATTACHMENTS')) : '',
-					'UNAPPROVED_IMG'        => ($topic_unapproved || $posts_unapproved) ? $this->user->img('icon_topic_unapproved', $topic_unapproved ? 'TOPIC_UNAPPROVED' : 'POSTS_UNAPPROVED') : '',
-					'REPORTED_IMG'          => ($row['topic_reported'] && $this->auth->acl_get('m_report', $forum_id)) ? $this->user->img('icon_topic_reported', 'TOPIC_REPORTED') : '',
-					'S_HAS_POLL'            => $row['poll_start'] ? true : false,
-					'S_TOPIC_TYPE'        => $row['topic_type'],
-					'S_UNREAD_TOPIC'      => $unread_topic,
-					'S_TOPIC_REPORTED'    => $row['topic_reported'] && $this->auth->acl_get('m_report', $forum_id),
-					'S_TOPIC_UNAPPROVED'  => $topic_unapproved,
-					'S_POSTS_UNAPPROVED'  => $posts_unapproved,
-					'S_TOPIC_DELETED'     => $topic_deleted,
-					'S_POST_ANNOUNCE'     => $row['topic_type'] == POST_ANNOUNCE,
-					'S_POST_GLOBAL'       => $row['topic_type'] == POST_GLOBAL,
-					'S_POST_STICKY'       => $row['topic_type'] == POST_STICKY,
-					'S_TOPIC_LOCKED'      => $row['topic_status'] == ITEM_LOCKED,
-					'S_USER_POSTED'       => (isset($row['topic_posted']) && $row['topic_posted']) ? true : false,
-					'S_TOPIC_MOVED'       => $row['topic_status'] == ITEM_MOVED,
-					'S_TOPIC_TYPE_SWITCH' => ($s_type_switch == $s_type_switch_test) ? -1 : $s_type_switch_test,
-					'U_NEWEST_POST' => $view_topic_url . '&amp;view=unread#unread',
-					'U_LAST_POST'   => $view_topic_url . '&amp;p=' . $row['topic_last_post_id'] . '#p' . $row['topic_last_post_id'],
-					'U_VIEW_TOPIC'  => $this->get_topic_link_url($view_topic_url, $row['topic_last_post_id']),
-					'U_VIEW_FORUM'  => $view_forum_url,
-					'U_MCP_REPORT'  => append_sid("{$this->root_path}mcp.$this->phpEx", 'i=reports&amp;mode=reports&amp;f=' . $forum_id . '&amp;t=' . $topic_id, true, $this->user->session_id),
-					'U_MCP_QUEUE'   => $u_mcp_queue,
-				);
-
-				/**
-				 * Modify the topic data before it is assigned to the template
-				 *
-				 * @event avathar.recenttopics.modify_tpl_ary
-				 * @var   array    row            Array with topic data
-				 * @var   array    tpl_ary        Template block array with topic data
-				 * @since 3.0.0
-				 */
-				$vars = array('row', 'tpl_ary');
-				extract($this->dispatcher->trigger_event('avathar.recenttopics.modify_tpl_ary', compact($vars)));
-
-				/**
-				 * Backward-compat alias for vse/topicpreview, rxu/thanks_for_posts,
-				 * rmcgirr83/nationalflags, Dark1z/memberavatarstatus, tas2580/seourls,
-				 * toxyy/anonymousposts, MuhClaren/timeago, bb3mobi/lastpostavatar
-				 *
-				 * @event paybas.recenttopics.modify_tpl_ary
-				 * @var   array    row            Array with topic data
-				 * @var   array    tpl_ary        Template block array with topic data
-				 * @since 2.0.0
-				 * @changed 3.0.5 Deprecated, will be removed in 3.1. Use avathar.recenttopics.modify_tpl_ary instead
-				 */
-				$vars = array('row', 'tpl_ary');
-				extract($this->dispatcher->trigger_event('paybas.recenttopics.modify_tpl_ary', compact($vars)));
-
-				$this->template->assign_block_vars($tpl_loopname, $tpl_ary);
-				$this->pagination->generate_template_pagination($view_topic_url, $tpl_loopname . '.pagination', 'start', $replies + 1, $this->config['posts_per_page'], 1, true, true);
-				if ($this->display_parent_forums)
-				{
-					$forum_parents = get_forum_parents($row);
-					foreach ($forum_parents as $parent_id => $data)
-					{
-						$this->template->assign_block_vars(
-							$tpl_loopname . '.parent_forums', array(
-								'FORUM_ID'     => $parent_id,
-								'FORUM_NAME'   => $data[0],
-								'U_VIEW_FORUM' => append_sid("{$this->root_path}viewforum.$this->phpEx", 'f=' . $parent_id),
-							)
-						);
-					}
-				}
-			}// end rowsset
-
-			// Get URL-parameters for pagination
-			$url_params    = explode('&', $this->user->page['query_string']);
-			$append_params = array();
-			foreach ($url_params as $param)
-			{
-				if (!$param)
-				{
-					continue;
-				}
-				if (strpos($param, '=') === false)
-				{
-					// Fix MSSTI Advanced BBCode MOD
-					$append_params[$param] = '1';
-					continue;
-				}
-				list($name, $value) = explode('=', $param);
-				if ($name != $tpl_loopname . '_start')
-				{
-					$append_params[$name] = $value;
+					$has_topic_icons = true;
 				}
 			}
-			$pagination_url = append_sid($this->root_path . $this->user->page['page_name'], $append_params);
-			$this->pagination->generate_template_pagination($pagination_url, 'rt_pagination',
-				$tpl_loopname . '_start', $topics_count, $this->topics_per_page, max(0, min((int) $this->rtstart, $this->total_topics_limit)));
+
+			$this->assign_pagination($tpl_loopname, $topics_count);
 			$this->template->assign_vars(
 				array (
-					'S_TOPIC_ICONS' => count($topic_icons) ? true : false,
+					'S_TOPIC_ICONS' => $has_topic_icons,
 				)
 			);
 		}// topics found
+	}
+
+	/**
+	 * Assign one topic row to the template block, with its post pagination and parent forums.
+	 *
+	 * Fires modify_topictitle and both modify_tpl_ary events for the row.
+	 *
+	 * @param  array  $row                 Topic row from get_topics_sql()
+	 * @param  string $tpl_loopname        Template block name
+	 * @param  array  $topic_tracking_info Last-read times keyed by forum id, then topic id
+	 * @param  array  $topic_likes         Post Love like counts keyed by topic id
+	 * @return bool                        Whether the row has a topic icon
+	 */
+	private function display_topic_row($row, $tpl_loopname, $topic_tracking_info, $topic_likes)
+	{
+		$has_topic_icon = false;
+		$topic_id = $row['topic_id'];
+		$forum_id = $row['forum_id'];
+		$s_type_switch_test = ($row['topic_type'] == POST_ANNOUNCE || $row['topic_type'] == POST_GLOBAL) ? 1 : 0;
+		$replies            = $this->content_visibility->get_count('topic_posts', $row, $forum_id) - 1;
+		if ($row['topic_status'] == ITEM_MOVED)
+		{
+			$topic_id = $row['topic_moved_id'];
+			$unread_topic = false;
+		}
+		else
+		{
+			$unread_topic = (isset($topic_tracking_info[$forum_id][$row['topic_id']]) && $row['topic_last_post_time'] > $topic_tracking_info[$forum_id][$row['topic_id']]) ? true : false;
+		}
+		// Get folder img, topic status/type related information
+		$folder_img = $folder_alt = $topic_type = '';
+		if ($this->unread_only)
+		{
+			topic_status($row, $replies, true, $folder_img, $folder_alt, $topic_type);
+			$unread_topic = true;
+		}
+		else
+		{
+			if (isset($topic_tracking_info[$forum_id][$row['topic_id']]) && $row['topic_last_post_time'] > $topic_tracking_info[$forum_id][$row['topic_id']])
+			{
+				topic_status($row, $replies, true, $folder_img, $folder_alt, $topic_type);
+			}
+			else
+			{
+				topic_status($row, $replies, false, $folder_img, $folder_alt, $topic_type);
+			}
+			if (isset($topic_tracking_info[$forum_id][$row['topic_id']]) && $row['topic_last_post_time'] > $topic_tracking_info[$forum_id][$row['topic_id']])
+			{
+				$unread_topic = true;
+			}
+			else
+			{
+				$unread_topic = false;
+			}
+		}
+		$view_topic_url = append_sid("{$this->root_path}viewtopic.$this->phpEx", 'f=' . $forum_id . '&amp;t=' . $topic_id);
+		$view_forum_url = append_sid("{$this->root_path}viewforum.$this->phpEx", 'f=' . $forum_id);
+		$topic_unapproved = ($row['topic_visibility'] == ITEM_UNAPPROVED && $this->auth->acl_get('m_approve', $forum_id));
+		$posts_unapproved = ($row['topic_visibility'] == ITEM_APPROVED && $row['topic_posts_unapproved'] && $this->auth->acl_get('m_approve', $forum_id));
+		$u_mcp_queue   = ($topic_unapproved || $posts_unapproved) ? append_sid("{$this->root_path}mcp.$this->phpEx", 'i=queue&amp;mode=' . ($topic_unapproved ? 'approve_details' : 'unapproved_posts') . "&amp;t=$topic_id", true, $this->user->session_id) : '';
+		$topic_deleted = $row['topic_visibility'] == ITEM_DELETED;
+		$u_mcp_queue   = (!$u_mcp_queue && $topic_deleted) ? append_sid("{$this->root_path}mcp.$this->phpEx", 'i=queue&amp;mode=deleted_topics&amp;t=' . $topic_id, true, $this->user->session_id) : $u_mcp_queue;
+		$s_type_switch = ($row['topic_type'] == POST_ANNOUNCE || $row['topic_type'] == POST_GLOBAL) ? 1 : 0;
+
+		if (!empty($this->icons[$row['icon_id']]))
+		{
+			$has_topic_icon = true;
+		}
+		topic_status($row, $replies, $unread_topic, $folder_img, $folder_alt, $topic_type);
+		$topic_title = censor_text($row['topic_title']);
+		$prefix      = '';
+
+		/**
+		 * Event to modify the topic title
+		 *
+		 * @event avathar.recenttopics.modify_topictitle
+		 * @var   array    row      the forum row
+		 * @var   string    prefix  the topic title prefix
+		 * @since 3.0.0
+		 */
+
+		$vars = array('row', 'prefix');
+		extract($this->dispatcher->trigger_event('avathar.recenttopics.modify_topictitle', compact($vars)));
+
+		$topic_title = $prefix === '' ? $topic_title : $prefix . ' ' . $topic_title;
+		$last_post_subject = censor_text($row['topic_last_post_subject']);
+		if ($prefix != '')
+		{
+			$last_post_subject = $prefix . ' ' . $last_post_subject;
+		}
+		list($topic_author, $topic_author_color, $topic_author_full, $u_topic_author, $last_post_author, $last_post_author_colour, $last_post_author_full, $u_last_post_author) = $this->get_username_strings($row);
+		//load language
+		$this->language->add_lang('recenttopics', 'avathar/recenttopics');
+		$tpl_ary = array(
+			'FORUM_ID'                => $forum_id,
+			'TOPIC_ID'                => $topic_id,
+			'TOPIC_AUTHOR'            => $topic_author,
+			'TOPIC_AUTHOR_COLOUR'     => $topic_author_color,
+			'TOPIC_AUTHOR_FULL'       => $topic_author_full,
+			'U_TOPIC_AUTHOR'          => $u_topic_author,
+			'FIRST_POST_TIME'         => $this->user->format_date($row['topic_time']),
+			'LAST_POST_SUBJECT'       => $last_post_subject,
+			'LAST_POST_TIME'          => $this->user->format_date($row['topic_last_post_time']),
+			'LAST_VIEW_TIME'          => $this->user->format_date($row['topic_last_view_time']),
+			'LAST_POST_AUTHOR'        => $last_post_author,
+			'LAST_POST_AUTHOR_COLOUR' => $last_post_author_colour,
+			'LAST_POST_AUTHOR_FULL'   => $last_post_author_full,
+			'U_LAST_POST_AUTHOR'      => $u_last_post_author,
+			'REPLIES'     => $replies,
+			'VIEWS'       => $row['topic_views'],
+			'TOPIC_LIKES' => isset($topic_likes[$topic_id]) ? $topic_likes[$topic_id] : 0,
+			'TOPIC_TITLE' => $topic_title,
+			'FORUM_NAME'  => $row['forum_name'],
+			'TOPIC_TYPE'           => $topic_type,
+			'TOPIC_IMG_STYLE'      => $folder_img,
+			'TOPIC_FOLDER_IMG'     => $this->user->img($folder_img, $folder_alt),
+			'TOPIC_FOLDER_IMG_ALT' => $this->language->lang($folder_alt),
+			'TOPIC_ICON_IMG'        => (!empty($this->icons[$row['icon_id']])) ? $this->icons[$row['icon_id']]['img'] : '',
+			'TOPIC_ICON_IMG_WIDTH'  => (!empty($this->icons[$row['icon_id']])) ? $this->icons[$row['icon_id']]['width'] : '',
+			'TOPIC_ICON_IMG_HEIGHT' => (!empty($this->icons[$row['icon_id']])) ? $this->icons[$row['icon_id']]['height'] : '',
+			'ATTACH_ICON_IMG'       => ($this->auth->acl_get('u_download') && $this->auth->acl_get('f_download', $forum_id) && $row['topic_attachment']) ? $this->user->img('icon_topic_attach', $this->language->lang('TOTAL_ATTACHMENTS')) : '',
+			'UNAPPROVED_IMG'        => ($topic_unapproved || $posts_unapproved) ? $this->user->img('icon_topic_unapproved', $topic_unapproved ? 'TOPIC_UNAPPROVED' : 'POSTS_UNAPPROVED') : '',
+			'REPORTED_IMG'          => ($row['topic_reported'] && $this->auth->acl_get('m_report', $forum_id)) ? $this->user->img('icon_topic_reported', 'TOPIC_REPORTED') : '',
+			'S_HAS_POLL'            => $row['poll_start'] ? true : false,
+			'S_TOPIC_TYPE'        => $row['topic_type'],
+			'S_UNREAD_TOPIC'      => $unread_topic,
+			'S_TOPIC_REPORTED'    => $row['topic_reported'] && $this->auth->acl_get('m_report', $forum_id),
+			'S_TOPIC_UNAPPROVED'  => $topic_unapproved,
+			'S_POSTS_UNAPPROVED'  => $posts_unapproved,
+			'S_TOPIC_DELETED'     => $topic_deleted,
+			'S_POST_ANNOUNCE'     => $row['topic_type'] == POST_ANNOUNCE,
+			'S_POST_GLOBAL'       => $row['topic_type'] == POST_GLOBAL,
+			'S_POST_STICKY'       => $row['topic_type'] == POST_STICKY,
+			'S_TOPIC_LOCKED'      => $row['topic_status'] == ITEM_LOCKED,
+			'S_USER_POSTED'       => (isset($row['topic_posted']) && $row['topic_posted']) ? true : false,
+			'S_TOPIC_MOVED'       => $row['topic_status'] == ITEM_MOVED,
+			'S_TOPIC_TYPE_SWITCH' => ($s_type_switch == $s_type_switch_test) ? -1 : $s_type_switch_test,
+			'U_NEWEST_POST' => $view_topic_url . '&amp;view=unread#unread',
+			'U_LAST_POST'   => $view_topic_url . '&amp;p=' . $row['topic_last_post_id'] . '#p' . $row['topic_last_post_id'],
+			'U_VIEW_TOPIC'  => $this->get_topic_link_url($view_topic_url, $row['topic_last_post_id']),
+			'U_VIEW_FORUM'  => $view_forum_url,
+			'U_MCP_REPORT'  => append_sid("{$this->root_path}mcp.$this->phpEx", 'i=reports&amp;mode=reports&amp;f=' . $forum_id . '&amp;t=' . $topic_id, true, $this->user->session_id),
+			'U_MCP_QUEUE'   => $u_mcp_queue,
+		);
+
+		/**
+		 * Modify the topic data before it is assigned to the template
+		 *
+		 * @event avathar.recenttopics.modify_tpl_ary
+		 * @var   array    row            Array with topic data
+		 * @var   array    tpl_ary        Template block array with topic data
+		 * @since 3.0.0
+		 */
+		$vars = array('row', 'tpl_ary');
+		extract($this->dispatcher->trigger_event('avathar.recenttopics.modify_tpl_ary', compact($vars)));
+
+		/**
+		 * Backward-compat alias for vse/topicpreview, rxu/thanks_for_posts,
+		 * rmcgirr83/nationalflags, Dark1z/memberavatarstatus, tas2580/seourls,
+		 * toxyy/anonymousposts, MuhClaren/timeago, bb3mobi/lastpostavatar
+		 *
+		 * @event paybas.recenttopics.modify_tpl_ary
+		 * @var   array    row            Array with topic data
+		 * @var   array    tpl_ary        Template block array with topic data
+		 * @since 2.0.0
+		 * @changed 3.0.5 Deprecated, will be removed in 3.1. Use avathar.recenttopics.modify_tpl_ary instead
+		 */
+		$vars = array('row', 'tpl_ary');
+		extract($this->dispatcher->trigger_event('paybas.recenttopics.modify_tpl_ary', compact($vars)));
+
+		$this->template->assign_block_vars($tpl_loopname, $tpl_ary);
+		$this->pagination->generate_template_pagination($view_topic_url, $tpl_loopname . '.pagination', 'start', $replies + 1, $this->config['posts_per_page'], 1, true, true);
+		$this->assign_parent_forums($tpl_loopname, $row);
+
+		return $has_topic_icon;
+	}
+
+	/**
+	 * Assign the row's parent forums to the template, when "display parent forums" is on.
+	 *
+	 * @param  string $tpl_loopname Template block name
+	 * @param  array  $row          Topic row, as returned by get_topics_sql()
+	 * @return void
+	 */
+	private function assign_parent_forums($tpl_loopname, $row)
+	{
+		if ($this->display_parent_forums)
+		{
+			$forum_parents = get_forum_parents($row);
+			foreach ($forum_parents as $parent_id => $data)
+			{
+				$this->template->assign_block_vars(
+					$tpl_loopname . '.parent_forums', array(
+						'FORUM_ID'     => $parent_id,
+						'FORUM_NAME'   => $data[0],
+						'U_VIEW_FORUM' => append_sid("{$this->root_path}viewforum.$this->phpEx", 'f=' . $parent_id),
+					)
+				);
+			}
+		}
+	}
+
+	/**
+	 * Assign the list's own pagination, keeping the current page's other URL parameters.
+	 *
+	 * @param  string $tpl_loopname Template block name; its _start parameter is the page offset
+	 * @param  int    $topics_count Total topics available
+	 * @return void
+	 */
+	private function assign_pagination($tpl_loopname, $topics_count)
+	{
+		// Get URL-parameters for pagination
+		$url_params    = explode('&', $this->user->page['query_string']);
+		$append_params = array();
+		foreach ($url_params as $param)
+		{
+			if (!$param)
+			{
+				continue;
+			}
+			if (strpos($param, '=') === false)
+			{
+				// Fix MSSTI Advanced BBCode MOD
+				$append_params[$param] = '1';
+				continue;
+			}
+			list($name, $value) = explode('=', $param);
+			if ($name != $tpl_loopname . '_start')
+			{
+				$append_params[$name] = $value;
+			}
+		}
+		$pagination_url = append_sid($this->root_path . $this->user->page['page_name'], $append_params);
+		$this->pagination->generate_template_pagination($pagination_url, 'rt_pagination',
+			$tpl_loopname . '_start', $topics_count, $this->topics_per_page, max(0, min((int) $this->rtstart, $this->total_topics_limit)));
 	}
 
 	/**
